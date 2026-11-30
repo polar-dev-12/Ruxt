@@ -6,6 +6,18 @@ This project follows [Semantic Versioning](https://semver.org/). The format is b
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-01
+
+### Added
+- **Japanese UI language (`日本語`)**: full Japanese translation for all UI strings, language selector in Settings → Appearance, and OS Japanese fallback font support.
+
+### Fixed
+- **Password field Shift+letter input on Windows**: disabled OS IME on password fields (`IMEPurpose::Password`) and prevented repeated per-frame `request_focus()` calls in lock and migration dialogs so typing uppercase characters with Shift works reliably regardless of active IME.
+- **Update check 404 error**: updated the GitHub Releases API URL and repository metadata to `polar-dev-12/Ruxt`.
+
+### Security
+- Updated `curve25519-dalek` to 5.1.0 (RUSTSEC-2026-0620).
+
 ## [1.2.1] - 2026-11-26
 
 ### Added
