@@ -245,6 +245,13 @@ const CJK_CANDIDATES: &[&str] = &[
     r"C:\Windows\Fonts\msgothic.ttc",
     r"C:\Windows\Fonts\msyh.ttc",
 ];
+/// Additional Japanese fallback (Malgun Gothic lacks many Japanese Shinjitai kanji).
+#[cfg(windows)]
+const JP_CANDIDATES: &[&str] = &[
+    r"C:\Windows\Fonts\YuGothR.ttc",
+    r"C:\Windows\Fonts\meiryo.ttc",
+    r"C:\Windows\Fonts\msgothic.ttc",
+];
 
 /// Symbol and emoji faces appended after the CJK fallback, so characters no earlier font
 /// has (arrows, dingbats, geometric shapes, emoji used by CLI tools) render instead of the
@@ -272,6 +279,11 @@ const MONO_CANDIDATES: &[&str] = &[
 ];
 #[cfg(target_os = "macos")]
 const CJK_CANDIDATES: &[&str] = &["/System/Library/Fonts/AppleSDGothicNeo.ttc"];
+#[cfg(target_os = "macos")]
+const JP_CANDIDATES: &[&str] = &[
+    "/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc",
+    "/System/Library/Fonts/Hiragino Sans GB.ttc",
+];
 
 #[cfg(all(unix, not(target_os = "macos")))]
 const MONO_CANDIDATES: &[&str] = &[
@@ -285,6 +297,12 @@ const CJK_CANDIDATES: &[&str] = &[
     "/usr/share/fonts/truetype/nanum/NanumGothic.ttf",
     "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
     "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+];
+#[cfg(all(unix, not(target_os = "macos")))]
+const JP_CANDIDATES: &[&str] = &[
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/truetype/fonts-japanese-gothic.ttf",
 ];
 
 fn first_readable(cands: &[&str]) -> Option<(String, Vec<u8>)> {
@@ -377,27 +395,36 @@ pub fn install_with_cache(ctx: &egui::Context, family: &str, cached: Option<&[Fo
             .or_default()
             .insert(0, "sys-mono".into());
     }
-    if let Some((path, bytes)) = first_readable(CJK_CANDIDATES) {
-        tracing::info!("CJK fallback font: {path}");
-        let blob: egui::epaint::text::Blob = Arc::new(bytes);
-        let cjk_metrics = line_metrics(blob.as_ref().as_ref(), 0);
-        // One entry per family: the baseline correction depends on that family's primary font.
-        for (fam, key) in [
-            (FontFamily::Monospace, "sys-cjk-mono"),
-            (FontFamily::Proportional, "sys-cjk"),
-        ] {
-            let mut data = FontData::from_blob(blob.clone(), 0);
-            let primary_metrics = defs
-                .families
-                .get(&fam)
-                .and_then(|names| names.first())
-                .and_then(|name| defs.font_data.get(name))
-                .and_then(|d| line_metrics(d.font.as_ref().as_ref(), d.index));
-            if let (Some(p), Some(f)) = (primary_metrics, cjk_metrics) {
-                data.tweak.y_offset_factor = baseline_shift(p, f);
+    let mut loaded_cjk_path: Option<String> = None;
+    for (prefix, cands) in [("sys-cjk", CJK_CANDIDATES), ("sys-jp", JP_CANDIDATES)] {
+        if let Some((path, bytes)) = first_readable(cands) {
+            if loaded_cjk_path.as_deref() == Some(path.as_str()) {
+                continue;
             }
-            defs.font_data.insert(key.into(), Arc::new(data));
-            defs.families.entry(fam).or_default().push(key.into());
+            if loaded_cjk_path.is_none() {
+                loaded_cjk_path = Some(path.clone());
+            }
+            tracing::info!("CJK fallback font ({prefix}): {path}");
+            let blob: egui::epaint::text::Blob = Arc::new(bytes);
+            let cjk_metrics = line_metrics(blob.as_ref().as_ref(), 0);
+            // One entry per family: the baseline correction depends on that family's primary font.
+            for (fam, key) in [
+                (FontFamily::Monospace, format!("{prefix}-mono")),
+                (FontFamily::Proportional, prefix.to_string()),
+            ] {
+                let mut data = FontData::from_blob(blob.clone(), 0);
+                let primary_metrics = defs
+                    .families
+                    .get(&fam)
+                    .and_then(|names| names.first())
+                    .and_then(|name| defs.font_data.get(name))
+                    .and_then(|d| line_metrics(d.font.as_ref().as_ref(), d.index));
+                if let (Some(p), Some(f)) = (primary_metrics, cjk_metrics) {
+                    data.tweak.y_offset_factor = baseline_shift(p, f);
+                }
+                defs.font_data.insert(key.clone(), Arc::new(data));
+                defs.families.entry(fam).or_default().push(key);
+            }
         }
     }
     for (n, path) in SYMBOL_CANDIDATES.iter().enumerate() {

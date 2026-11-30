@@ -8,8 +8,8 @@ use serde::Deserialize;
 use std::sync::mpsc;
 use std::time::Duration;
 
-const RELEASES_API: &str = "https://api.github.com/repos/polarbear138/ruxt/releases/latest";
-const ALLOWED_URL_PREFIX: &str = "https://github.com/polarbear138/ruxt/";
+const RELEASES_API: &str = "https://api.github.com/repos/polar-dev-12/Ruxt/releases/latest";
+const ALLOWED_URL_PREFIX: &str = "https://github.com/polar-dev-12/Ruxt/";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,7 +60,11 @@ pub fn is_newer(current: &str, candidate: &str) -> bool {
 
 fn validate_release_url(url: &str) -> Option<String> {
     let u = url.trim();
-    if u.starts_with(ALLOWED_URL_PREFIX) && !u.chars().any(char::is_control) {
+    if u.len() >= ALLOWED_URL_PREFIX.len()
+        && u.is_char_boundary(ALLOWED_URL_PREFIX.len())
+        && u[..ALLOWED_URL_PREFIX.len()].eq_ignore_ascii_case(ALLOWED_URL_PREFIX)
+        && !u.chars().any(char::is_control)
+    {
         Some(u.to_string())
     } else {
         None
@@ -129,7 +133,8 @@ mod tests {
 
     #[test]
     fn release_url_must_stay_on_repo() {
-        assert!(validate_release_url("https://github.com/polarbear138/ruxt/releases/tag/v1.2.0").is_some());
+        assert!(validate_release_url("https://github.com/polar-dev-12/Ruxt/releases/tag/v1.2.1").is_some());
+        assert!(validate_release_url("https://github.com/polar-dev-12/ruxt/releases/tag/v1.2.1").is_some());
         assert!(validate_release_url("https://evil.example/ruxt").is_none());
         assert!(validate_release_url("javascript:alert(1)").is_none());
     }

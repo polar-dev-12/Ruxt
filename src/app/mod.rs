@@ -1414,6 +1414,8 @@ impl RuxtApp {
                             d.busy = false;
                             d.error = Some(e);
                             d.pw.zeroize();
+                            d.pw.clear();
+                            d.focus_pending = true;
                         }
                     }
                 },
@@ -4121,6 +4123,22 @@ fn truncate(s: &str, n: usize) -> String {
     }
 }
 
+/// Clear `PlatformOutput::ime` while a password `TextEdit` has focus.
+///
+/// `egui` reports `IMEPurpose::Password` for `.password(true)` fields, which makes
+/// `egui-winit` call `set_ime_allowed(true)` and `set_ime_purpose(Password)`. On Windows
+/// `winit`'s `set_ime_purpose` is a no-op, so an active CJK IME stays enabled inside
+/// password fields and intercepts Shift+letter (used for uppercase characters) as IME
+/// composition instead of letting ASCII text through. Dropping `o.ime` makes `egui-winit`
+/// call `set_ime_allowed(false)`, matching native Windows `ES_PASSWORD` controls.
+pub(crate) fn disable_ime_for_password(ctx: &egui::Context) {
+    ctx.output_mut(|o| {
+        if o.ime.as_ref().is_some_and(|i| i.purpose == egui::IMEPurpose::Password) {
+            o.ime = None;
+        }
+    });
+}
+
 impl eframe::App for RuxtApp {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         self.push_caption(frame);
@@ -4149,6 +4167,7 @@ impl eframe::App for RuxtApp {
             });
             self.applock_modal(&ctx);
             self.confirm_modal(&ctx);
+            disable_ime_for_password(&ctx);
             return;
         }
 
@@ -4234,6 +4253,7 @@ impl eframe::App for RuxtApp {
             }
         }
         self.about_window(&ctx);
+        disable_ime_for_password(&ctx);
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {

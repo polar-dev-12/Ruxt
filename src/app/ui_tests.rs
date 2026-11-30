@@ -74,15 +74,20 @@ fn every_ui_string_has_a_korean_translation() {
         include_str!("tail_viewer.rs"),
         include_str!("terminal_widget.rs"),
     ];
-    let mut missing: Vec<String> = Vec::new();
+    let mut missing_ko: Vec<String> = Vec::new();
+    let mut missing_ja: Vec<String> = Vec::new();
     for src in sources {
         for k in tr_keys(src) {
-            if !i18n::known(&k) && !missing.contains(&k) {
-                missing.push(k);
+            if !i18n::known(&k) && !missing_ko.contains(&k) {
+                missing_ko.push(k.clone());
+            }
+            if !i18n::known_ja(&k) && !missing_ja.contains(&k) {
+                missing_ja.push(k);
             }
         }
     }
-    assert!(missing.is_empty(), "untranslated UI strings: {missing:#?}");
+    assert!(missing_ko.is_empty(), "untranslated Korean UI strings: {missing_ko:#?}");
+    assert!(missing_ja.is_empty(), "untranslated Japanese UI strings: {missing_ja:#?}");
 }
 
 fn entry(name: &str, dir: bool) -> SftpEntry {
@@ -294,9 +299,13 @@ fn session_editor_validation_and_rendering() {
 }
 
 #[test]
-fn settings_page_renders_in_both_languages() {
+fn settings_page_renders_in_all_languages() {
     let _g = i18n::test_lock();
-    for (lang, label) in [(Lang::En, "Open audit log"), (Lang::Ko, "감사 로그 열기")] {
+    for (lang, label) in [
+        (Lang::En, "Open audit log"),
+        (Lang::Ko, "감사 로그 열기"),
+        (Lang::Ja, "監査ログを開く"),
+    ] {
         set_lang(lang);
         let mut h = Harness::builder()
             .with_size(egui::Vec2::new(640.0, 900.0))
@@ -315,6 +324,39 @@ fn settings_page_renders_in_both_languages() {
         h.get_by_label(tr("Clear command history"));
         h.get_by_label(tr("Monitor connected servers (CPU, memory, disk, load)"));
     }
+    set_lang(Lang::Ko);
+}
+
+#[test]
+fn password_field_disables_ime_and_accepts_uppercase() {
+    let _g = i18n::test_lock();
+    set_lang(Lang::En);
+    let mut h = Harness::builder()
+        .with_size(egui::Vec2::new(500.0, 400.0))
+        .with_accessibility_check(false)
+        .build_ui_state(
+            |ui, dlg: &mut AppLockDialog| {
+                let ctx = ui.ctx().clone();
+                let _ = dlg.ui(&ctx);
+                super::disable_ime_for_password(&ctx);
+            },
+            AppLockDialog::new(AppLockMode::Unlock),
+        );
+    h.run();
+    // Password field must clear IME output so OS IMEs do not intercept Shift+letter.
+    assert!(h.ctx.output(|o| o.ime.is_none()), "IME should be disabled for password fields");
+    // Pressing Shift followed by uppercase text must type into the field without losing focus.
+    h.input_mut().events.push(egui::Event::Key {
+        key: egui::Key::ShiftLeft,
+        physical_key: Some(egui::Key::ShiftLeft),
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::SHIFT,
+    });
+    h.step();
+    h.input_mut().events.push(egui::Event::Text("A".into()));
+    h.step();
+    assert_eq!(h.state().current, "A");
     set_lang(Lang::Ko);
 }
 

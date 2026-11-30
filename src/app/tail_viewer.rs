@@ -511,6 +511,7 @@ impl TailViewer {
                         paint_alert_border(ui);
                     }
                 });
+                super::disable_ime_for_password(&vp_ctx);
             });
             action
         } else {

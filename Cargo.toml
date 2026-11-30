@@ -5,7 +5,7 @@ edition = "2021"
 rust-version = "1.95"
 description = "SSH/SFTP terminal workstation with secure defaults, written in pure Rust"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/polarbear138/ruxt"
+repository = "https://github.com/polar-dev-12/Ruxt"
 
 [[bin]]
 name = "ruxt"

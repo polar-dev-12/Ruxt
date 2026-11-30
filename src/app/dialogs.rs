@@ -547,7 +547,7 @@ pub struct MigrateDialog {
     pub busy: bool,
     /// Put the cursor in the field once; grabbing it every frame would steal the keyboard
     /// from any other dialog drawn above this one.
-    focus_pending: bool,
+    pub focus_pending: bool,
 }
 
 impl Drop for MigrateDialog {
@@ -595,8 +595,8 @@ impl MigrateDialog {
                         .hint_text(tr("old master password"))
                         .desired_width(f32::INFINITY),
                 );
-                // Again after a failed attempt, which clears the field.
-                if (std::mem::take(&mut self.focus_pending) || self.error.is_some()) && !self.busy && self.pw.is_empty() {
+                // Focus once when opened or after a failed attempt clears the field.
+                if !self.busy && std::mem::take(&mut self.focus_pending) {
                     r.request_focus();
                 }
                 let enter = (r.lost_focus() || r.has_focus()) && ui.input(|i| i.key_pressed(egui::Key::Enter));
@@ -919,6 +919,7 @@ pub fn settings_ui(
         ui.horizontal(|ui| {
             ui.label(tr("Language"));
             ui.radio_value(&mut cfg.language, Lang::Ko, Lang::Ko.label());
+            ui.radio_value(&mut cfg.language, Lang::Ja, Lang::Ja.label());
             ui.radio_value(&mut cfg.language, Lang::En, Lang::En.label());
         });
         egui::Grid::new("ui-size-grid")
@@ -1334,6 +1335,7 @@ pub struct AppLockDialog {
     pub pw2: String,
     pub error: Option<String>,
     pub busy: bool,
+    focus_pending: bool,
 }
 
 impl Drop for AppLockDialog {
@@ -1365,6 +1367,7 @@ impl AppLockDialog {
             pw2: String::new(),
             error: None,
             busy: false,
+            focus_pending: true,
         }
     }
 
@@ -1375,6 +1378,7 @@ impl AppLockDialog {
         self.current.clear();
         self.pw1.clear();
         self.pw2.clear();
+        self.focus_pending = true;
     }
 
     /// Draw the dialog. For `Unlock` the caller has already blanked the rest of the window;
@@ -1423,7 +1427,7 @@ impl AppLockDialog {
                             })
                             .desired_width(f32::INFINITY),
                     );
-                    if first_focus && !self.busy && self.current.is_empty() && self.pw1.is_empty() {
+                    if first_focus && !self.busy && std::mem::take(&mut self.focus_pending) {
                         r.request_focus();
                     }
                     first_focus = false;
@@ -1436,7 +1440,7 @@ impl AppLockDialog {
                             .hint_text(tr("new password"))
                             .desired_width(f32::INFINITY),
                     );
-                    if first_focus && !self.busy && self.pw1.is_empty() && self.pw2.is_empty() {
+                    if first_focus && !self.busy && std::mem::take(&mut self.focus_pending) {
                         r1.request_focus();
                     }
                     let r2 = ui.add(
@@ -2125,7 +2129,7 @@ fn welcome_page_body(ui: &mut Ui, page: usize) {
             item(ui, tr("Safe by default"), tr("Host keys are pinned, X11 forwarding is untrusted, tunnels listen on this PC only and remote clipboard writes are blocked."));
             item(
                 ui,
-                tr("Korean and English"),
+                tr("Korean, Japanese and English"),
                 tr("Switch the language in Settings → Appearance."),
             );
         }
