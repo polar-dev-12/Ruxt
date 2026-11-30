@@ -87,7 +87,10 @@ fn every_ui_string_has_a_korean_translation() {
         }
     }
     assert!(missing_ko.is_empty(), "untranslated Korean UI strings: {missing_ko:#?}");
-    assert!(missing_ja.is_empty(), "untranslated Japanese UI strings: {missing_ja:#?}");
+    assert!(
+        missing_ja.is_empty(),
+        "untranslated Japanese UI strings: {missing_ja:#?}"
+    );
 }
 
 fn entry(name: &str, dir: bool) -> SftpEntry {
@@ -344,7 +347,10 @@ fn password_field_disables_ime_and_accepts_uppercase() {
         );
     h.run();
     // Password field must clear IME output so OS IMEs do not intercept Shift+letter.
-    assert!(h.ctx.output(|o| o.ime.is_none()), "IME should be disabled for password fields");
+    assert!(
+        h.ctx.output(|o| o.ime.is_none()),
+        "IME should be disabled for password fields"
+    );
     // Pressing Shift followed by uppercase text must type into the field without losing focus.
     h.input_mut().events.push(egui::Event::Key {
         key: egui::Key::ShiftLeft,
