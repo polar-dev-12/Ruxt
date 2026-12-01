@@ -40,8 +40,11 @@ pub struct TermOutput {
     pub dismiss: bool,
 }
 
-/// Completion candidates shown at most in the popup.
-pub const MAX_CANDIDATES: usize = 8;
+/// Completion candidates kept for the popup (scrollable when more than [`VISIBLE_CANDIDATES`]).
+pub const MAX_CANDIDATES: usize = 30;
+
+/// Completion candidates visible at once in the popup without scrolling.
+pub const VISIBLE_CANDIDATES: usize = 5;
 
 pub struct TermView {
     id: egui::Id,
@@ -71,6 +74,9 @@ pub struct TermView {
     pub cand_idx: usize,
     /// Ghost text drawn after the cursor: `candidates[cand_idx]` minus the typed prefix.
     pub ghost: Option<String>,
+    /// Last rendered `(cand_idx, candidates.len(), selected_text)` so keyboard cycling scrolls
+    /// the newly highlighted entry into view without fighting manual mouse-wheel scrolling.
+    last_cand_selection: Option<(usize, usize, String)>,
 }
 
 /// Everything the painter needs, captured while the terminal lock is held.
@@ -115,6 +121,7 @@ impl TermView {
             candidates: Vec::new(),
             cand_idx: 0,
             ghost: None,
+            last_cand_selection: None,
         }
     }
 
@@ -631,9 +638,13 @@ impl TermView {
         }
         if focused && !frame.closed && self.candidates.len() > 1 {
             if let Some((crow, ccol, _, _)) = frame.cursor {
-                let anchor = origin + Vec2::new(ccol as f32 * self.cell.x, (crow as f32 + 1.0) * self.cell.y + 2.0);
-                self.render_candidates(ui, rect, anchor, &mut out);
+                let cursor_rect = self.cells_rect(origin, crow, ccol, ccol + 1);
+                self.render_candidates(ui, rect, cursor_rect, &mut out);
+            } else {
+                self.last_cand_selection = None;
             }
+        } else {
+            self.last_cand_selection = None;
         }
 
         // Cursor & IME preedit overlay.
@@ -975,30 +986,80 @@ impl TermView {
         }
     }
 
-    /// The completion popup under the cursor; clicking a row accepts it.
-    fn render_candidates(&mut self, ui: &mut Ui, rect: Rect, anchor: Pos2, out: &mut TermOutput) {
-        let row_h = self.cell.y.max(16.0) + 4.0;
-        let est_h = self.candidates.len() as f32 * row_h + 28.0;
-        let mut pos = anchor;
-        if pos.y + est_h > rect.max.y {
-            pos.y = (anchor.y - self.cell.y - 2.0 - est_h).max(rect.min.y);
-        }
-        pos.x = pos.x.min((rect.max.x - 320.0).max(rect.min.x));
+    /// The completion popup near the cursor; clicking a row accepts it.
+    /// Shows at most [`VISIBLE_CANDIDATES`] rows at a time (scrollable) and flips above the
+    /// typing line whenever there is not enough room below, so it never covers what is typed.
+    fn render_candidates(&mut self, ui: &mut Ui, rect: Rect, cursor_rect: Rect, out: &mut TermOutput) {
+        let gap = 2.0;
+        let bounds = rect.intersect(ui.ctx().content_rect());
+        let style = ui.style();
+        let row_h = style
+            .spacing
+            .interact_size
+            .y
+            .max(ui.text_style_height(&egui::TextStyle::Monospace));
+        let spacing_y = style.spacing.item_spacing.y;
+        let visible_rows = self.candidates.len().min(VISIBLE_CANDIDATES);
+        let ideal_list_h = visible_rows as f32 * row_h + visible_rows.saturating_sub(1) as f32 * spacing_y;
+        let chrome_h = 8.0
+            + style.visuals.window_stroke.width * 2.0
+            + spacing_y
+            + ui.text_style_height(&egui::TextStyle::Small)
+            + 4.0;
+        let est_total_h = ideal_list_h + chrome_h;
+
+        let space_below = (bounds.max.y - (cursor_rect.max.y + gap)).max(0.0);
+        let space_above = ((cursor_rect.min.y - gap) - bounds.min.y).max(0.0);
+        let place_above = space_below < est_total_h && space_above > space_below;
+        let avail_h = if place_above { space_above } else { space_below };
+        let max_list_h = ideal_list_h.min((avail_h - chrome_h).max(row_h));
+
+        let pos_x = cursor_rect
+            .min
+            .x
+            .min((bounds.max.x - 320.0).max(bounds.min.x))
+            .max(bounds.min.x);
+        let (pivot, anchor_pos) = if place_above {
+            (Align2::LEFT_BOTTOM, Pos2::new(pos_x, cursor_rect.min.y - gap))
+        } else {
+            (Align2::LEFT_TOP, Pos2::new(pos_x, cursor_rect.max.y + gap))
+        };
+
+        let selection_key = (
+            self.cand_idx,
+            self.candidates.len(),
+            self.candidates.get(self.cand_idx).cloned().unwrap_or_default(),
+        );
+        let scroll_to_selected = self.last_cand_selection.as_ref() != Some(&selection_key);
+        self.last_cand_selection = Some(selection_key);
+
         egui::Area::new(self.id.with("completions"))
-            .fixed_pos(pos)
+            .pivot(pivot)
+            .fixed_pos(anchor_pos)
+            .constrain_to(bounds)
             .order(egui::Order::Foreground)
             .show(ui.ctx(), |ui| {
                 egui::Frame::popup(ui.style())
                     .inner_margin(egui::Margin::symmetric(6, 4))
                     .show(ui, |ui| {
                         ui.set_min_width(220.0);
-                        for (i, c) in self.candidates.iter().enumerate() {
-                            let shown: String = c.chars().take(90).collect();
-                            let r = ui.selectable_label(i == self.cand_idx, egui::RichText::new(shown).monospace());
-                            if r.clicked() {
-                                out.accept = Some(i);
-                            }
-                        }
+                        egui::ScrollArea::vertical()
+                            .id_salt(self.id.with("completions_scroll"))
+                            .max_height(max_list_h)
+                            .auto_shrink([true, true])
+                            .show(ui, |ui| {
+                                for (i, c) in self.candidates.iter().enumerate() {
+                                    let shown: String = c.chars().take(90).collect();
+                                    let r =
+                                        ui.selectable_label(i == self.cand_idx, egui::RichText::new(shown).monospace());
+                                    if i == self.cand_idx && scroll_to_selected {
+                                        r.scroll_to_me(None);
+                                    }
+                                    if r.clicked() {
+                                        out.accept = Some(i);
+                                    }
+                                }
+                            });
                         ui.label(
                             egui::RichText::new(tr("→ accept · Ctrl+↑/↓ choose · Esc hide"))
                                 .small()

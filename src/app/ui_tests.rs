@@ -423,6 +423,138 @@ fn completion_popup_renders_and_click_accepts() {
     set_lang(Lang::Ko);
 }
 
+/// With more than 5 candidates the popup caps its visible list to 5 rows and scrolls to keep the
+/// keyboard-selected item visible when cycling with Ctrl+Down.
+#[test]
+fn completion_popup_caps_visible_rows_to_five_and_scrolls_on_cycle() {
+    use super::terminal_widget::{TermView, VISIBLE_CANDIDATES};
+    use crate::core::term::{Size, TermState};
+    let _g = i18n::test_lock();
+    set_lang(Lang::En);
+    assert_eq!(VISIBLE_CANDIDATES, 5);
+    struct S {
+        view: TermView,
+        term: std::sync::Arc<parking_lot::Mutex<TermState>>,
+    }
+    let (term, _rx) = TermState::new(egui::Context::default(), Size { cols: 80, rows: 24 }, 100, false);
+    term.lock().advance(b"$ git ");
+    let mut view = TermView::new(17u64);
+    view.candidates = (0..8).map(|i| format!("git cmd-{i}")).collect();
+    view.cand_idx = 0;
+    view.ghost = Some("cmd-0".into());
+    let mut h = Harness::builder()
+        .with_size(egui::Vec2::new(800.0, 500.0))
+        .allow_missing_glyphs()
+        .with_accessibility_check(false)
+        .build_ui_state(
+            |ui, s: &mut S| {
+                let out = s.view.show(ui, &s.term, 14.0, true, false);
+                if out.cycle != 0 && !s.view.candidates.is_empty() {
+                    let n = s.view.candidates.len() as i32;
+                    s.view.cand_idx = ((s.view.cand_idx as i32 + out.cycle).rem_euclid(n)) as usize;
+                }
+            },
+            S { view, term },
+        );
+    for _ in 0..4 {
+        h.step();
+    }
+    // First 5 rows fit inside the popup above the footer hint; 6th row lies below the footer clip.
+    let hint_top = h.get_by_label("→ accept · Ctrl+↑/↓ choose · Esc hide").rect().min.y;
+    let r0 = h.get_by_label("git cmd-0").rect();
+    let r4 = h.get_by_label("git cmd-4").rect();
+    let r5_before = h.get_by_label("git cmd-5").rect();
+    assert!(
+        r4.max.y <= hint_top + 1.0,
+        "5th candidate should fit above footer: r4={r4:?} hint_top={hint_top}"
+    );
+    assert!(
+        r5_before.min.y >= hint_top - 1.0,
+        "6th candidate should start clipped below the 5-row viewport: r5={r5_before:?} hint_top={hint_top}"
+    );
+    assert!(r0.min.y < r4.min.y);
+
+    // Cycle down 6 times with Ctrl+Down to highlight `git cmd-6`; the list must scroll it into view.
+    for _ in 0..6 {
+        h.event(egui::Event::Key {
+            key: egui::Key::ArrowDown,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::CTRL,
+        });
+        h.step();
+    }
+    for _ in 0..3 {
+        h.step();
+    }
+    assert_eq!(h.state().view.cand_idx, 6);
+    let hint_top_after = h.get_by_label("→ accept · Ctrl+↑/↓ choose · Esc hide").rect().min.y;
+    let r6_after = h.get_by_label("git cmd-6").rect();
+    assert!(
+        r6_after.max.y <= hint_top_after + 1.0,
+        "selected 7th candidate should scroll into view above footer: r6={r6_after:?} hint_top={hint_top_after}"
+    );
+    set_lang(Lang::Ko);
+}
+
+/// When the cursor is near the bottom of the window (not enough room below), the completion popup
+/// must render above the typing line and never overlap the cursor row.
+#[test]
+fn completion_popup_flips_above_cursor_when_space_below_is_tight() {
+    use super::terminal_widget::TermView;
+    use crate::core::term::{Size, TermState};
+    let _g = i18n::test_lock();
+    set_lang(Lang::En);
+    struct S {
+        view: TermView,
+        term: std::sync::Arc<parking_lot::Mutex<TermState>>,
+    }
+    let (term, _rx) = TermState::new(egui::Context::default(), Size { cols: 80, rows: 14 }, 100, false);
+    // Push the cursor down to the bottom rows of the terminal.
+    let mut feed = String::new();
+    for i in 0..12 {
+        feed.push_str(&format!("line {i}\r\n"));
+    }
+    feed.push_str("$ git ");
+    term.lock().advance(feed.as_bytes());
+    let mut view = TermView::new(29u64);
+    view.candidates = (0..6).map(|i| format!("git subcmd-{i}")).collect();
+    view.cand_idx = 0;
+    view.ghost = Some("subcmd-0".into());
+    let mut h = Harness::builder()
+        .with_size(egui::Vec2::new(600.0, 260.0))
+        .allow_missing_glyphs()
+        .with_accessibility_check(false)
+        .build_ui_state(
+            |ui, s: &mut S| {
+                let _ = s.view.show(ui, &s.term, 14.0, true, false);
+            },
+            S { view, term },
+        );
+    for _ in 0..5 {
+        h.step();
+    }
+    // Cursor is near the bottom of the 260px window; popup bottom (footer hint) must stay above it.
+    let hint_rect = h.get_by_label("→ accept · Ctrl+↑/↓ choose · Esc hide").rect();
+    let cursor_row = h.state().term.lock().term.grid().cursor.point.line.0 as f32;
+    // Terminal origin starts at y >= 0, each cell is at least ~14px tall; cursor_top >= cursor_row * 14.0.
+    assert!(
+        cursor_row >= 10.0,
+        "cursor should be near bottom of terminal, got row {cursor_row}"
+    );
+    assert!(
+        hint_rect.max.y < 260.0 - 20.0,
+        "popup should be placed above the bottom typing line, not overlapping it: hint_rect={hint_rect:?}"
+    );
+    let first_item = h.get_by_label("git subcmd-0").rect();
+    assert!(
+        first_item.min.y >= 0.0 && first_item.max.y < hint_rect.min.y,
+        "popup items should stay inside the window above the footer: first={first_item:?} hint={hint_rect:?}"
+    );
+    set_lang(Lang::Ko);
+}
+
 #[test]
 fn app_lock_settings_and_dialogs_render() {
     let _g = i18n::test_lock();
