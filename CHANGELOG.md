@@ -6,6 +6,11 @@ This project follows [Semantic Versioning](https://semver.org/). The format is b
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-01
+
+### Changed
+- **Command completion popup**: limited the popup viewport to 5 visible candidates at a time with vertical scrolling (and automatic scroll-into-view when cycling with `Ctrl+↑/↓`), and flipped the popup above the typing line whenever space below is tight so it never covers what you are typing.
+
 ## [1.3.0] - 2026-12-01
 
 ### Added
