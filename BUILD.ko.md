@@ -212,7 +212,12 @@ cargo install cargo-audit && cargo audit    # 취약 의존성 점검(RustSec)
   ```
 
 ### macOS
-* `.app` 번들이 필요하면 `cargo install cargo-bundle` 후 `cargo bundle --release`.
+* `installer/macos/make-dmg.sh <바이너리> <버전> <출력.dmg>`가 릴리스 바이너리를 `Ruxt.app`으로 감싸고(아이콘은 `assets/icon-256.png`, `installer/macos/Info.plist`), ad-hoc 서명한 뒤 응용 프로그램 폴더로 끌어다 놓는 DMG를 만듭니다. macOS 기본 도구만 사용합니다.
+  ```bash
+  cargo build --release
+  bash installer/macos/make-dmg.sh target/release/ruxt 1.3.2 "$PWD/dist/ruxt.dmg"
+  ```
+* Developer ID 서명과 공증이 없으므로, 내려받은 앱은 처음 실행할 때 시스템 설정 → 개인정보 보호 및 보안에서 **그래도 열기**가 필요합니다.
 
 ---
 
@@ -246,7 +251,7 @@ $env:RUXT_LOG="debug"; .\target\debug\ruxt.exe 2> ruxt.log
 
 ## 릴리스 만들기
 
-`vX.Y.Z` 태그를 푸시하면 `.github/workflows/release.yml`이 Windows(x86_64)·Linux(x86_64)·macOS(arm64, x86_64) 바이너리를 빌드하고, Windows 설치 파일(`installer/ruxt.iss`, Inno Setup 6)과 `SHA256SUMS`를 만들어 GitHub 릴리스에 올립니다. 릴리스 노트는 `CHANGELOG.md`의 해당 버전 절에서 가져옵니다.
+`vX.Y.Z` 태그를 푸시하면 `.github/workflows/release.yml`이 Windows(x86_64)·Linux(x86_64)·macOS(arm64, x86_64) 바이너리를 빌드하고, Windows 설치 파일(`installer/ruxt.iss`, Inno Setup 6), macOS DMG(`installer/macos/make-dmg.sh`), `SHA256SUMS`를 만들어 GitHub 릴리스에 올립니다. 릴리스 노트는 `CHANGELOG.md`의 해당 버전 절에서 가져옵니다.
 
 ```powershell
 # 1. CHANGELOG.md(영어)와 CHANGELOG.ko.md 에 [X.Y.Z] 절을 쓰고 Cargo.toml 의 version 을 올린다

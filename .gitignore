@@ -13,8 +13,10 @@ target/
 npm-debug.log*
 
 # ── Release packaging ────────────────────────────────────────────────
-# release.yml and installer/ruxt.iss (OutputDir=..\dist)
+# release.yml, installer/ruxt.iss (OutputDir=..\dist) and installer/macos/make-dmg.sh
 /dist/
+# A DMG written outside dist/ by a manual make-dmg.sh run
+*.dmg
 
 # ── Secrets ──────────────────────────────────────────────────────────
 # Signing certificates and local secrets must never be committed

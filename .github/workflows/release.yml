@@ -94,6 +94,17 @@ jobs:
           PFX: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
           PFX_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
 
+      # Ruxt.app in a drag-to-Applications DMG. Ad-hoc signed only: there is no Apple Developer
+      # certificate, so it is not notarized and the first launch needs "Open Anyway".
+      - name: DMG (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          ver=$(grep -m1 '^version = ' Cargo.toml | sed 's/.*"\(.*\)".*/\1/')
+          bash installer/macos/make-dmg.sh "target/${{ matrix.target }}/release/ruxt" "$ver" \
+            "$PWD/dist/ruxt-${ver}-${{ matrix.name }}.dmg"
+
       - name: Package
         shell: bash
         run: |

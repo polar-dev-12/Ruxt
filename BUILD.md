@@ -212,7 +212,15 @@ cargo install cargo-audit && cargo audit    # check for vulnerable dependencies 
   ```
 
 ### macOS
-* For an `.app` bundle, run `cargo install cargo-bundle` and then `cargo bundle --release`.
+* `installer/macos/make-dmg.sh <binary> <version> <out.dmg>` wraps a release binary in `Ruxt.app`
+  (icon from `assets/icon-256.png`, `installer/macos/Info.plist`), ad-hoc signs it and packs a
+  drag-to-Applications DMG. It needs only the tools that ship with macOS:
+  ```bash
+  cargo build --release
+  bash installer/macos/make-dmg.sh target/release/ruxt 1.3.2 "$PWD/dist/ruxt.dmg"
+  ```
+* There is no Developer ID signature or notarization, so a downloaded copy needs **Open Anyway**
+  (System Settings → Privacy & Security) on first launch.
 
 ---
 

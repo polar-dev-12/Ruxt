@@ -6,6 +6,11 @@
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-06
+
+### Added
+- **macOS DMG 설치 파일**: 릴리스에 `ruxt-<ver>-macos-aarch64.dmg`, `ruxt-<ver>-macos-x86_64.dmg`를 추가했습니다. 아이콘과 `Info.plist`를 갖춘 `Ruxt.app`이 들어 있어 응용 프로그램 폴더로 끌어다 놓으면 설치됩니다. ad-hoc 서명만 되어 있고 공증은 되지 않았으므로, 처음 실행할 때 시스템 설정 → 개인정보 보호 및 보안 → **그래도 열기**로 허용하거나 `xattr -dr com.apple.quarantine /Applications/Ruxt.app`을 실행하세요. 기존 `.tar.gz` 압축 파일도 계속 제공합니다.
+
 ## [1.3.1] - 2026-12-01
 
 ### Changed

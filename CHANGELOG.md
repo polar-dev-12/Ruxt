@@ -6,6 +6,11 @@ This project follows [Semantic Versioning](https://semver.org/). The format is b
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-06
+
+### Added
+- **macOS DMG**: releases now include `ruxt-<ver>-macos-aarch64.dmg` and `ruxt-<ver>-macos-x86_64.dmg`, each holding `Ruxt.app` (with icon and `Info.plist`) to drag into Applications. The app is ad-hoc signed but not notarized, so on first launch allow it in System Settings → Privacy & Security → **Open Anyway** (or run `xattr -dr com.apple.quarantine /Applications/Ruxt.app`). The `.tar.gz` archives are still published.
+
 ## [1.3.1] - 2026-12-01
 
 ### Changed

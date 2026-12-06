@@ -44,6 +44,14 @@ GUI(egui) 기반 다중 탭 SSH 터미널 + 윈도우 탐색기 스타일 SFTP +
 * **파일 권한**: 설정·저장된 비밀번호·known_hosts·키·감사 로그는 생성 시점부터 소유자 전용(0600)으로 만들고, 고유한 임시 이름 + rename으로 원자적 저장. 설정 파일이 깨졌을 때는 덮어쓰지 않고 `config.json.bad-<시각>`으로 보존.
 * **빌드 하드닝**: 릴리스에서도 정수 오버플로 검사, LTO, 심볼 제거.
 
+## 설치
+
+최신 [릴리스](https://github.com/polar-dev-12/Ruxt/releases)를 내려받고 `SHA256SUMS`로 확인하세요.
+
+* **Windows**: 설치 파일(`ruxt-<ver>-setup.exe`) 또는 포터블 zip(`ruxt-<ver>-windows-x86_64.zip`). X 서버는 `ruxt.exe`에 들어 있습니다.
+* **macOS**: `ruxt-<ver>-macos-aarch64.dmg`(Apple Silicon) 또는 `ruxt-<ver>-macos-x86_64.dmg`(Intel). 열어서 `Ruxt.app`을 응용 프로그램 폴더로 끌어다 놓으세요. 공증되지 않은 앱이라 처음 실행이 막히면 시스템 설정 → 개인정보 보호 및 보안에서 **그래도 열기**를 누르거나 `xattr -dr com.apple.quarantine /Applications/Ruxt.app`을 실행하세요.
+* **Linux**: `ruxt-<ver>-linux-x86_64.tar.gz`.
+
 ## 빌드
 
 상세 절차(OS별 요구 패키지, 문제 해결, 패키징)는 [BUILD.ko.md](BUILD.ko.md) 를 참고하세요.

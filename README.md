@@ -57,9 +57,15 @@ Most "all-in-one" terminals treat security as a checkbox. Ruxt starts from a wri
 
 ## Install
 
-Download the latest release: the Windows portable zip (`ruxt-<ver>-windows-x86_64.zip`),
-with `SHA256SUMS`. The Windows installer, Linux and macOS builds are coming soon.
-The Windows build carries the X server inside `ruxt.exe`.
+Download the latest [release](https://github.com/polar-dev-12/Ruxt/releases) and check it against `SHA256SUMS`:
+
+* **Windows**: installer (`ruxt-<ver>-setup.exe`) or portable zip (`ruxt-<ver>-windows-x86_64.zip`).
+  The X server is inside `ruxt.exe`.
+* **macOS**: `ruxt-<ver>-macos-aarch64.dmg` (Apple Silicon) or `ruxt-<ver>-macos-x86_64.dmg`
+  (Intel). Open it and drag `Ruxt.app` to Applications. The app is not notarized, so the first
+  launch is blocked: open System Settings → Privacy & Security and click **Open Anyway**, or run
+  `xattr -dr com.apple.quarantine /Applications/Ruxt.app`.
+* **Linux**: `ruxt-<ver>-linux-x86_64.tar.gz`.
 
 ## Build
 
